@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEN Academy Information System</title>
+<style>
+:root {
+  --navy:#24364b; --blue:#356b91; --pale:#edf3f8;
+  --green:#28764b; --amber:#9b6810; --red:#a93636;
+  --border:#d8e0e8; --muted:#637184;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:#f4f6f9; color:#253448;
+  font-family:Arial,sans-serif;
+}
+header {
+  background:var(--navy); color:white; padding:24px;
+}
+header h1 { margin:0 0 7px; }
+header p { margin:0; opacity:.85; }
+nav {
+  display:flex; flex-wrap:wrap; gap:8px;
+  padding:12px; background:white; border-bottom:1px solid var(--border);
+}
+button, .button {
+  border:0; border-radius:7px; padding:10px 14px;
+  background:var(--blue); color:white; cursor:pointer;
+  font-weight:600;
+}
+button.secondary { background:#e5edf4; color:var(--navy); }
+button.danger { background:var(--red); }
+button:focus, input:focus, select:focus, textarea:focus {
+  outline:3px solid #a9cce5; outline-offset:2px;
+}
+main { max-width:1200px; margin:auto; padding:18px; }
+.page { display:none; }
+.page.active { display:block; }
+.panel {
+  background:white; border:1px solid var(--border);
+  border-radius:10px; padding:17px; margin-bottom:16px;
+}
+.grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:12px; margin-bottom:16px;
+}
+.stat {
+  background:white; border:1px solid var(--border);
+  border-radius:10px; padding:17px;
+}
+.stat strong { display:block; font-size:30px; margin-top:6px; }
+label { display:block; font-weight:600; margin:12px 0 5px; }
+input, select, textarea {
+  width:100%; padding:10px; border:1px solid #bdc9d5;
+  border-radius:6px; font:inherit; background:white;
+}
+textarea { min-height:85px; resize:vertical; }
+.formgrid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:12px;
+}
+table { width:100%; border-collapse:collapse; margin-top:12px; }
+th, td {
+  text-align:left; padding:10px; border-bottom:1px solid var(--border);
+  vertical-align:top;
+}
+th { background:var(--pale); }
+.tablewrap { overflow-x:auto; }
+.tag {
+  display:inline-block; border-radius:20px; padding:5px 9px;
+  font-size:12px; font-weight:bold; background:#e8edf2;
+}
+.tag.green { color:#155b35; background:#e0f2e7; }
+.tag.amber { color:#805400; background:#fff0ce; }
+.tag.red { color:#8d2525; background:#fbe2e2; }
+.muted { color:var(--muted); font-size:13px; }
+.actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+hr { border:0; border-top:1px solid var(--border); margin:18px 0; }
+.hidden { display:none; }
+footer { text-align:center; padding:25px; color:var(--muted); }
+@media(max-width:600px) {
+  main { padding:10px; }
+  header { padding:18px; }
+  th,td { padding:8px; font-size:13px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SEN Academy</h1>
+  <p>Pupil information, personal targets and formal observation reminders</p>
+</header>
+
+<nav id="navigation">
+  <button data-page="dashboard">Dashboard</button>
+  <button data-page="pupils">Pupils</button>
+  <button data-page="observations">Observations</button>
+  <button data-page="targets">Personal targets</button>
+  <button data-page="data">Import and backup</button>
+</nav>
+
+<main>
+
+<section id="dashboard" class="page active">
+  <h2>Observation dashboard</h2>
+  <p class="muted">Formal observation cycle: every 12 weeks (84 days).</p>
+
+  <div class="grid">
+    <div class="stat">Selected pupils<strong id="statSelected">0</strong><span class="muted">Target cohort: 75</span></div>
+    <div class="stat">Not scheduled<strong id="statUnscheduled">0</strong></div>
+    <div class="stat">Due soon<strong id="statSoon">0</strong></div>
+    <div class="stat">Due today<strong id="statDue">0</strong></div>
+    <div class="stat">Overdue<strong id="statOverdue">0</strong></div>
+  </div>
+
+  <div class="panel">
+    <h3>Observation reminders</h3>
+    <p class="muted">Due soon means within the next 14 days. A pupil without a formal observation date remains Not scheduled.</p>
+    <div class="tablewrap" id="reminderTable"></div>
+  </div>
+</section>
+
+<section id="pupils" class="page">
+  <h2>Pupil records</h2>
+  <div class="panel">
+    <h3>Add a pupil</h3>
+    <div class="formgrid">
+      <div><label for="pupilName">Pupil name or approved reference</label><input id="pupilName"></div>
+      <div><label for="pupilYear">Year group</label><input id="pupilYear" placeholder="For example, Year 7"></div>
+      <div><label for="pupilClass">Class / group</label><input id="pupilClass"></div>
+      <div><label for="pupilTeacher">Key staff member</label><input id="pupilTeacher"></div>
+    </div>
+    <label><input id="pupilSelected" type="checkbox" style="width:auto"> Include in the selected 75-pupil observation cohort</label>
+    <div class="actions"><button onclick="addPupil()">Add pupil</button></div>
+  </div>
+
+  <div class="panel">
+    <h3>Pupil list</h3>
+    <div class="formgrid">
+      <div><label for="pupilSearch">Search pupils</label><input id="pupilSearch" oninput="renderPupils()" placeholder="Search name or reference"></div>
+      <div><label for="yearFilter">Filter by year group</label><select id="yearFilter" onchange="renderPupils()"><option value="">All year groups</option></select></div>
+      <div><label for="selectedFilter">Cohort filter</label><select id="selectedFilter" onchange="renderPupils()"><option value="">All pupils</option><option value="yes">Selected cohort</option><option value="no">Not selected</option></select></div>
+    </div>
+    <div class="tablewrap" id="pupilTable"></div>
+  </div>
+</section>
+
+<section id="observations" class="page">
+  <h2>Formal observations</h2>
+  <div class="panel">
+    <h3>Record a formal observation</h3>
+    <p class="muted">Recording a completed observation sets the next review date to 84 days later.</p>
+    <label for="obsPupil">Pupil</label><select id="obsPupil"></select>
+    <div class="formgrid">
+      <div><label for="obsDate">Observation date</label><input id="obsDate" type="date"></div>
+      <div><label for="obsStaff">Observing staff member</label><input id="obsStaff"></div>
+    </div>
+    <label for="obsLearning">Learning and engagement</label><textarea id="obsLearning"></textarea>
+    <label for="obsCommunication">Communication and interaction</label><textarea id="obsCommunication"></textarea>
+    <label for="obsSocial">Social development</label><textarea id="obsSocial"></textarea>
+    <label for="obsSensory">Sensory needs and environment</label><textarea id="obsSensory"></textarea>
+    <label for="obsIndependence">Independence and daily routines</label><textarea id="obsIndependence"></textarea>
+    <label for="obsTargets">Progress towards personal targets</label><textarea id="obsTargets"></textarea>
+    <label for="obsSupport">Support that helped / support to review</label><textarea id="obsSupport"></textarea>
+    <label for="obsNext">Agreed next steps</label><textarea id="obsNext"></textarea>
+    <div class="actions"><button onclick="saveObservation()">Save formal observation</button></div>
+  </div>
+
+  <div class="panel">
+    <h3>Observation history</h3>
+    <div class="tablewrap" id="observationTable"></div>
+  </div>
+</section>
+
+<section id="targets" class="page">
+  <h2>Personal targets</h2>
+  <div class="panel">
+    <h3>Add a target</h3>
+    <label for="targetPupil">Pupil</label><select id="targetPupil"></select>
+    <label for="targetText">Target</label><textarea id="targetText" placeholder="Write a clear, achievable target"></textarea>
+    <div class="formgrid">
+      <div><label for="targetStart">Start date</label><input id="targetStart" type="date"></div>
+      <div><label for="targetReview">Target review date</label><input id="targetReview" type="date"></div>
+    </div>
+    <label for="targetStatus">Status</label>
+    <select id="targetStatus"><option>Active</option><option>Achieved</option><option>Under review</option><option>Paused</option></select>
+    <div class="actions"><button onclick="addTarget()">Add target</button></div>
+  </div>
+  <div class="panel">
+    <h3>Target register</h3>
+    <div class="tablewrap" id="targetTable"></div>
+  </div>
+</section>
+
+<section id="data" class="page">
+  <h2>Import and backup</h2>
+  <div class="panel">
+    <h3>Import pupils from CSV</h3>
+    <p class="muted">Use headings such as name, year, class, teacher and selected. The selected column can contain yes or true.</p>
+    <input id="pupilCSV" type="file" accept=".csv,text/csv">
+    <div class="actions"><button onclick="importPupils()">Import CSV</button></div>
+    <p id="importResult" class="muted"></p>
+  </div>
+  <div class="panel">
+    <h3>Backup and restore</h3>
+    <p>Download a backup regularly. Restoring a backup replaces the current records in this browser.</p>
+    <div class="actions">
+      <button onclick="downloadBackup()">Download full backup</button>
+      <button class="secondary" onclick="exportPupils()">Export pupils CSV</button>
+      <button class="secondary" onclick="exportObservations()">Export observations CSV</button>
+      <button class="secondary" onclick="exportTargets()">Export targets CSV</button>
+    </div>
+    <label for="restoreFile">Choose backup file</label>
+    <input id="restoreFile" type="file" accept=".json,application/json">
+    <div class="actions"><button class="danger" onclick="restoreBackup()">Restore backup</button></div>
+  </div>
+  <div class="panel">
+    <h3>Storage and privacy</h3>
+    <p>This demonstration stores information in this browser only. It does not synchronise between staff devices and does not provide secure staff accounts or access controls.</p>
+    <p><strong>Do not enter identifiable or sensitive pupil information into this version.</strong> Use fictional test records until an appropriately secured system has been set up and approved.</p>
+  </div>
+</section>
+
+</main>
+<footer>SEN Academy Information System</footer>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "senAcademyInformation_v1";
+const OBSERVATION_DAYS = 84;
+const DUE_SOON_DAYS = 14;
+
+let pupils = [];
+let observations = [];
+let targets = [];
+
+function uid(prefix) {
+  return prefix + "-" + Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2,8);
+}
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+function todayISO() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset()*60000)
+    .toISOString().slice(0,10);
+}
+function addDays(dateString, days) {
+  const d = new Date(dateString + "T12:00:00");
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0,10);
+}
+function daysBetween(from, to) {
+  const a = new Date(from + "T12:00:00");
+  const b = new Date(to + "T12:00:00");
+  return Math.round((b-a)/86400000);
+}
+function formatDate(date) {
+  if (!date) return "—";
+  return new Date(date + "T12:00:00").toLocaleDateString("en-GB");
+}
+function loadData() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    pupils = Array.isArray(data.pupils) ? data.pupils : [];
+    observations = Array.isArray(data.observations) ? data.observations : [];
+    targets = Array.isArray(data.targets) ? data.targets : [];
+  } catch (error) {
+    alert("Saved data could not be read. Do not clear browser storage.");
+  }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    pupils, observations, targets
+  }));
+  renderAll();
+}
+function latestObservation(pupilId) {
+  return observations
+    .filter(o => o.pupilId === pupilId && o.date)
+    .sort((a,b) => b.date.localeCompare(a.date))[0] || null;
+}
+function dueDate(pupil) {
+  const last = latestObservation(pupil.id);
+  return last ? addDays(last.date, OBSERVATION_DAYS) : "";
+}
+function observationStatus(pupil) {
+  const due = dueDate(pupil);
+  if (!due) return "Not scheduled";
+  const difference = daysBetween(todayISO(), due);
+  if (difference < 0) return "Overdue";
+  if (difference === 0) return "Due today";
+  if (difference <= DUE_SOON_DAYS) return "Due soon";
+  return "Up to date";
+}
+function statusTag(status) {
+  let css = "";
+  if (status === "Up to date") css = "green";
+  if (status === "Due soon" || status === "Due today") css = "amber";
+  if (status === "Overdue") css = "red";
+  return '<span class="tag '+css+'">'+esc(status)+'</span>';
+}
+function showPage(page) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(page).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b =>
+    b.classList.toggle("secondary", b.dataset.page !== page)
+  );
+  renderAll();
+}
+document.getElementById("navigation").addEventListener("click", event => {
+  const button = event.target.closest("button[data-page]");
+  if (button) showPage(button.dataset.page);
+});
+
+function addPupil() {
+  const name = document.getElementById("pupilName").value.trim();
+  const year = document.getElementById("pupilYear").value.trim();
+  const className = document.getElementById("pupilClass").value.trim();
+  const teacher = document.getElementById("pupilTeacher").value.trim();
+  const selected = document.getElementById("pupilSelected").checked;
+  if (!name) return alert("Enter a pupil name or approved reference.");
+  if (pupils.some(p => p.name.toLowerCase() === name.toLowerCase() &&
+      String(p.year || "").toLowerCase() === year.toLowerCase())) {
+    return alert("That pupil already exists in this year group.");
+  }
+  if (selected && pupils.filter(p => p.selected).length >= 75) {
+    return alert("The selected cohort already contains 75 pupils.");
+  }
+  pupils.push({id:uid("P"), name, year, className, teacher, selected});
+  ["pupilName","pupilYear","pupilClass","pupilTeacher"].forEach(id =>
+    document.getElementById(id).value = ""
+  );
+  document.getElementById("pupilSelected").checked = false;
+  saveData();
+}
+function editPupil(id) {
+  const p = pupils.find(x => x.id === id);
+  if (!p) return;
+  const name = prompt("Pupil name or approved reference:", p.name);
+  if (name === null) return;
+  if (!name.trim()) return alert("Name cannot be blank.");
+  const year = prompt("Year group:", p.year || "");
+  if (year === null) return;
+  const className = prompt("Class / group:", p.className || "");
+  if (className === null) return;
+  const teacher = prompt("Key staff member:", p.teacher || "");
+  if (teacher === null) return;
+  p.name = name.trim();
+  p.year = year.trim();
+  p.className = className.trim();
+  p.teacher = teacher.trim();
+  saveData();
+}
+function toggleSelected(id) {
+  const p = pupils.find(x => x.id === id);
+  if (!p) return;
+  if (!p.selected && pupils.filter(x => x.selected).length >= 75) {
+    return alert("The selected cohort is limited to 75 pupils.");
+  }
+  p.selected = !p.selected;
+  saveData();
+}
+function deletePupil(id) {
+  const p = pupils.find(x => x.id === id);
+  if (!p || !confirm("Delete this pupil and their observations and targets?")) return;
+  pupils = pupils.filter(x => x.id !== id);
+  observations = observations.filter(x => x.pupilId !== id);
+  targets = targets.filter(x => x.pupilId !== id);
+  saveData();
+}
+function renderPupils() {
+  const query = document.getElementById("pupilSearch").value.toLowerCase();
+  const yearSelect = document.getElementById("yearFilter");
+  const oldYear = yearSelect.value;
+  const years = [...new Set(pupils.map(p => p.year).filter(Boolean))].sort();
+  yearSelect.innerHTML = '<option value="">All year groups</option>' +
+    years.map(y => '<option value="'+esc(y)+'">'+esc(y)+'</option>').join("");
+  yearSelect.value = years.includes(oldYear) ? oldYear : "";
+  const selectedFilter = document.getElementById("selectedFilter").value;
+  const filtered = pupils.filter(p =>
+    (p.name+" "+p.id+" "+(p.year||"")+" "+(p.className||""))
+      .toLowerCase().includes(query) &&
+    (!yearSelect.value || p.year === yearSelect.value) &&
+    (!selectedFilter || (selectedFilter === "yes" ? !!p.selected : !p.selected))
+  );
+  document.getElementById("pupilTable").innerHTML = filtered.length ?
+    '<table><thead><tr><th>Pupil</th><th>Year</th><th>Class</th><th>Selected</th><th>Observation</th><th>Actions</th></tr></thead><tbody>' +
+    filtered.map(p => '<tr><td>'+esc(p.name)+'<br><span class="muted">'+esc(p.id)+'</span></td><td>'+esc(p.year||"—")+'</td><td>'+esc(p.className||"—")+'</td><td>'+(p.selected?"Yes":"No")+'</td><td>'+statusTag(observationStatus(p))+'</td><td><button class="secondary" onclick="editPupil(\''+p.id+'\')">Edit</button> <button class="secondary" onclick="toggleSelected(\''+p.id+'\')">'+(p.selected?"Unselect":"Select")+'</button> <button class="danger" onclick="deletePupil(\''+p.id+'\')">Delete</button></td></tr>').join("") +
+    '</tbody></table>' : '<p>No pupils match this search.</p>';
+}
+function populatePupilSelects() {
+  const options = '<option value="">Choose a pupil</option>' +
+    pupils.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p =>
+      '<option value="'+esc(p.id)+'">'+esc(p.name)+' — '+esc(p.year||"No year")+'</option>'
+    ).join("");
+  ["obsPupil","targetPupil"].forEach(id =>
+    document.getElementById(id).innerHTML = options
+  );
+}
+function saveObservation() {
+  const pupilId = document.getElementById("obsPupil").value;
+  const date = document.getElementById("obsDate").value;
+  if (!pupilId) return alert("Choose a pupil.");
+  if (!date) return alert("Enter the formal observation date.");
+  if (date > todayISO()) return alert("An observation date cannot be in the future.");
+  const fields = [
+    "obsLearning","obsCommunication","obsSocial","obsSensory",
+    "obsIndependence","obsTargets","obsSupport","obsNext"
+  ];
+  const record = {
+    id:uid("O"), pupilId, date,
+    staff:document.getElementById("obsStaff").value.trim()
+  };
+  fields.forEach(id => record[id] = document.getElementById(id).value.trim());
+  observations.push(record);
+  fields.concat(["obsStaff"]).forEach(id => document.getElementById(id).value = "");
+  document.getElementById("obsDate").value = "";
+  document.getElementById("obsPupil").value = "";
+  saveData();
+  alert("Observation saved. The next formal observation is due on " +
+    formatDate(addDays(date, OBSERVATION_DAYS)) + ".");
+}
+function deleteObservation(id) {
+  if (!confirm("Delete this observation record?")) return;
+  observations = observations.filter(o => o.id !== id);
+  saveData();
+}
+function renderObservations() {
+  const sorted = observations.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById("observationTable").innerHTML = sorted.length ?
+    '<table><thead><tr><th>Pupil</th><th>Date</th><th>Staff</th><th>Next due</th><th>Action</th></tr></thead><tbody>' +
+    sorted.map(o => {
+      const p = pupils.find(x=>x.id===o.pupilId);
+      return '<tr><td>'+esc(p?.name||"Pupil removed")+'</td><td>'+formatDate(o.date)+'</td><td>'+esc(o.staff||"—")+'</td><td>'+formatDate(addDays(o.date,OBSERVATION_DAYS))+'</td><td><button class="danger" onclick="deleteObservation(\''+o.id+'\')">Delete</button></td></tr>';
+    }).join("") + '</tbody></table>' : '<p>No formal observations recorded yet.</p>';
+}
+function addTarget() {
+  const pupilId = document.getElementById("targetPupil").value;
+  const text = document.getElementById("targetText").value.trim();
+  if (!pupilId || !text) return alert("Choose a pupil and enter a target.");
+  targets.push({
+    id:uid("T"), pupilId, text,
+    start:document.getElementById("targetStart").value,
+    review:document.getElementById("targetReview").value,
+    status:document.getElementById("targetStatus").value
+  });
+  document.getElementById("targetText").value = "";
+  document.getElementById("targetStart").value = "";
+  document.getElementById("targetReview").value = "";
+  saveData();
+}
+function updateTarget(id) {
+  const t = targets.find(x=>x.id===id);
+  if (!t) return;
+  const status = prompt("Target status: Active, Achieved, Under review or Paused",t.status);
+  if (status === null) return;
+  t.status = status.trim() || t.status;
+  saveData();
+}
+function deleteTarget(id) {
+  if (!confirm("Delete this target?")) return;
+  targets = targets.filter(t=>t.id!==id);
+  saveData();
+}
+function renderTargets() {
+  document.getElementById("targetTable").innerHTML = targets.length ?
+    '<table><thead><tr><th>Pupil</th><th>Target</th><th>Start</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+    targets.map(t => {
+      const p = pupils.find(x=>x.id===t.pupilId);
+      return '<tr><td>'+esc(p?.name||"Pupil removed")+'</td><td>'+esc(t.text)+'</td><td>'+formatDate(t.start)+'</td><td>'+formatDate(t.review)+'</td><td>'+esc(t.status)+'</td><td><button class="secondary" onclick="updateTarget(\''+t.id+'\')">Update</button> <button class="danger" onclick="deleteTarget(\''+t.id+'\')">Delete</button></td></tr>';
+    }).join("") + '</tbody></table>' : '<p>No personal targets have been added yet.</p>';
+}
+function renderDashboard() {
+  const selected = pupils.filter(p=>p.selected);
+  const counts = {"Not scheduled":0,"Due soon":0,"Due today":0,"Overdue":0,"Up to date":0};
+  selected.forEach(p => counts[observationStatus(p)]++);
+  document.getElementById("statSelected").textContent = selected.length + " / 75";
+  document.getElementById("statUnscheduled").textContent = counts["Not scheduled"];
+  document.getElementById("statSoon").textContent = counts["Due soon"];
+  document.getElementById("statDue").textContent = counts["Due today"];
+  document.getElementById("statOverdue").textContent = counts["Overdue"];
+  const rows = selected.slice().sort((a,b) => {
+    const da = dueDate(a), db = dueDate(b);
+    if (!da && !db) return a.name.localeCompare(b.name);
+    if (!da) return -1;
+    if (!db) return 1;
+    return da.localeCompare(db);
+  });
+  document.getElementById("reminderTable").innerHTML = rows.length ?
+    '<table><thead><tr><th>Pupil</th><th>Year</th><th>Last observation</th><th>Next due</th><th>Status</th></tr></thead><tbody>' +
+    rows.map(p => {
+      const last = latestObservation(p.id);
+      return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.year||"—")+'</td><td>'+formatDate(last?.date)+'</td><td>'+formatDate(dueDate(p))+'</td><td>'+statusTag(observationStatus(p))+'</td></tr>';
+    }).join("") + '</tbody></table>' : '<p>No pupils have been selected for the cohort yet.</p>';
+}
+function renderAll() {
+  populatePupilSelects();
+  renderDashboard();
+  renderPupils();
+  renderObservations();
+  renderTargets();
+}
+function parseCSV(text) {
+  const rows=[]; let row=[], cell="", quoted=false;
+  text=String(text).replace(/^\uFEFF/,"");
+  for(let i=0;i<text.length;i++) {
+    const c=text[i], next=text[i+1];
+    if(c === '"') {
+      if(quoted && next === '"') { cell+='"'; i++; }
+      else quoted=!quoted;
+    } else if(c === "," && !quoted) {
+      row.push(cell); cell="";
+    } else if((c === "\n" || c === "\r") && !quoted) {
+      if(c === "\r" && next === "\n") i++;
+      row.push(cell); rows.push(row); row=[]; cell="";
+    } else cell+=c;
+  }
+  row.push(cell); rows.push(row);
+  return rows.filter(r=>r.some(v=>String(v).trim()));
+}
+function headerKey(s) {
+  return String(s||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+}
+function importPupils() {
+  const file=document.getElementById("pupilCSV").files[0];
+  if(!file) return alert("Choose a CSV file first.");
+  const reader=new FileReader();
+  reader.onerror=()=>alert("The CSV file could not be read.");
+  reader.onload=()=>{
+    try {
+      const rows=parseCSV(reader.result);
+      if(!rows.length) throw new Error("The CSV is empty.");
+      const headers=rows.shift().map(headerKey);
+      const index=(names)=>headers.findIndex(h=>names.includes(h));
+      const ni=index(["name","pupilname","studentname","pupil"]);
+      const yi=index(["year","yeargroup","class","group","cohort"]);
+      const ci=index(["classgroup","class"]);
+      const ti=index(["teacher","keystaff","staff"]);
+      const si=index(["selected","cohortselected","include"]);
+      if(ni<0) throw new Error("A name column is required.");
+      let added=0, skipped=0, selectedCount=pupils.filter(p=>p.selected).length;
+      rows.forEach(row=>{
+        const value=i=>i<0?"":String(row[i]||"").trim();
+        const name=value(ni), year=value(yi), className=value(ci), teacher=value(ti);
+        if(!name) { skipped++; return; }
+        if(pupils.some(p=>p.name.toLowerCase()===name.toLowerCase() &&
+          String(p.year||"").toLowerCase()===year.toLowerCase())) {
+          skipped++; return;
+        }
+        const selected=["yes","true","1","y"].includes(value(si).toLowerCase());
+        if(selected && selectedCount>=75) { skipped++; return; }
+        pupils.push({id:uid("P"),name,year,className,teacher,selected});
+        if(selected) selectedCount++;
+        added++;
+      });
+      saveData();
+      document.getElementById("importResult").textContent =
+        added+" pupils added; "+skipped+" rows skipped. Check the year groups and selected cohort.";
+      document.getElementById("pupilCSV").value="";
+    } catch(error) {
+      alert("Import failed: "+error.message);
+    }
+  };
+  reader.readAsText(file);
+}
+function downloadFile(name, content, type) {
+  const blob=new Blob([content],{type});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=name; a.click();
+  URL.revokeObjectURL(url);
+}
+function csv(rows) {
+  return rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+}
+function exportPupils() {
+  downloadFile("sen-pupils.csv",csv([
+    ["name","year","class","teacher","selected","id"],
+    ...pupils.map(p=>[p.name,p.year,p.className,p.teacher,p.selected,p.id])
+  ]),"text/csv");
+}
+function exportObservations() {
+  downloadFile("sen-observations.csv",csv([
+    ["pupil","date","staff","learning","communication","social","sensory","independence","targets","support","nextSteps"],
+    ...observations.map(o=>[
+      pupils.find(p=>p.id===o.pupilId)?.name||"",o.date,o.staff,
+      o.obsLearning,o.obsCommunication,o.obsSocial,o.obsSensory,
+      o.obsIndependence,o.obsTargets,o.obsSupport,o.obsNext
+    ])
+  ]),"text/csv");
+}
+function exportTargets() {
+  downloadFile("sen-targets.csv",csv([
+    ["pupil","target","start","review","status"],
+    ...targets.map(t=>[pupils.find(p=>p.id===t.pupilId)?.name||"",t.text,t.start,t.review,t.status])
+  ]),"text/csv");
+}
+function downloadBackup() {
+  downloadFile("sen-information-backup.json",
+    JSON.stringify({pupils,observations,targets},null,2),
+    "application/json");
+}
+function restoreBackup() {
+  const file=document.getElementById("restoreFile").files[0];
+  if(!file) return alert("Choose a backup file first.");
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try {
+      const data=JSON.parse(reader.result);
+      if(!Array.isArray(data.pupils)||!Array.isArray(data.observations)||!Array.isArray(data.targets))
+        throw new Error("This file is not a valid SEN Information backup.");
+      if(!confirm("This will replace the records in this browser. Have you downloaded a backup?")) return;
+      pupils=data.pupils; observations=data.observations; targets=data.targets;
+      saveData();
+      alert("Backup restored.");
+    } catch(error) { alert("Restore failed: "+error.message); }
+  };
+  reader.readAsText(file);
+}
+loadData();
+document.getElementById("obsDate").value=todayISO();
+document.getElementById("targetStart").value=todayISO();
+renderAll();
+</script>
+</body>
+</html>
